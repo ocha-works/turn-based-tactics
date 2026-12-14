@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Tactics — a turn-based tactics battle</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #14100d; color: #f2e7d3; font-family: Georgia, 'Times New Roman', serif;
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+  header { width: 1280px; max-width: 100vw; display: flex; align-items: center; gap: 18px;
+           padding: 10px 16px 8px; }
+  h1 { font-size: 30px; letter-spacing: 3px; color: #ffb454; text-shadow: 0 2px 0 #5a2d08; }
+  h1 .sub { display: block; font-size: 12px; letter-spacing: 2px; color: #c9b18c; font-weight: normal; }
+  #banner { flex: 1; text-align: center; font-size: 21px; font-weight: bold; color: #ffe9bd; }
+  #banner small { display: block; font-size: 13px; color: #c9b18c; font-weight: normal; }
+  button { font-family: inherit; font-size: 16px; font-weight: bold; cursor: pointer;
+           background: linear-gradient(#8a5a24, #6b421a); color: #ffe9bd; border: 2px solid #d99a45;
+           border-radius: 8px; padding: 8px 16px; }
+  button:hover:not(:disabled) { background: linear-gradient(#a56c2c, #7d5020); }
+  button:disabled { opacity: .45; cursor: default; }
+  main { display: flex; gap: 14px; padding: 0 16px 10px; width: 1280px; max-width: 100vw; }
+  #board-wrap { position: relative; }
+  canvas { display: block; border: 3px solid #8a5a24; border-radius: 6px;
+           box-shadow: 0 10px 34px rgba(0,0,0,.65); background: #2c3a26; }
+  aside { width: 330px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: linear-gradient(#2b2118, #211910); border: 2px solid #6b4a26;
+          border-radius: 10px; padding: 10px 12px; }
+  .card h2 { font-size: 14px; letter-spacing: 2px; color: #ffb454; margin-bottom: 7px; }
+  #turn-order { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { font-size: 13.5px; font-weight: bold; padding: 4px 8px; border-radius: 20px;
+          border: 2px solid #555; background: #333; color: #ddd; white-space: nowrap; }
+  .chip.player { border-color: #2fa8a0; background: #123c3a; color: #b9f2ec; }
+  .chip.enemy  { border-color: #c24a3a; background: #431b15; color: #ffc9bd; }
+  .chip.now { outline: 3px solid #ffd76a; outline-offset: 1px; transform: scale(1.07); }
+  .chip.done { opacity: .38; }
+  .chip.dead { opacity: .3; text-decoration: line-through; }
+  #unit-card .name { font-size: 20px; font-weight: bold; }
+  #unit-card .cls { color: #c9b18c; font-size: 14px; }
+  .hpbar { height: 13px; background: #3a1512; border: 1px solid #000; border-radius: 6px;
+           overflow: hidden; margin: 6px 0; }
+  .hpbar i { display: block; height: 100%; background: linear-gradient(#7ee787, #2ea043); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-size: 14px;
+           text-align: center; }
+  .stats b { display: block; font-size: 17px; color: #ffe9bd; }
+  .stats span { color: #c9b18c; font-size: 11.5px; letter-spacing: 1px; }
+  #forecast { display: none; border-color: #d99a45; background: linear-gradient(#3a2a16, #2b1e10); }
+  #forecast.show { display: block; }
+  #forecast .vs { font-size: 18px; font-weight: bold; text-align: center; }
+  #forecast .big { display: flex; justify-content: space-around; text-align: center; margin: 6px 0; }
+  #forecast .big b { font-size: 30px; color: #ffd76a; display: block; }
+  #forecast .big span { font-size: 12px; color: #c9b18c; letter-spacing: 1px; }
+  #forecast ul { list-style: none; font-size: 14px; line-height: 1.45; }
+  #forecast .hint { text-align: center; color: #ffb454; font-weight: bold; margin-top: 6px; font-size: 14px; }
+  #log { font-size: 14px; line-height: 1.5; height: 118px; overflow: hidden; }
+  #log div:first-child { color: #ffe9bd; }
+  #log div { color: #b8a583; }
+  footer { width: 1280px; max-width: 100vw; padding: 2px 16px 12px; font-size: 14.5px; color: #c9b18c;
+           display: flex; gap: 22px; flex-wrap: wrap; }
+  footer b { color: #ffb454; }
+  #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+             background: rgba(16,10,6,.72); border-radius: 6px; text-align: center; }
+  #overlay.show { display: flex; }
+  #overlay .box h2 { font-size: 56px; letter-spacing: 4px; color: #ffd76a;
+                     text-shadow: 0 3px 0 #5a2d08, 0 6px 22px #000; }
+  #overlay .box p { font-size: 19px; margin: 10px 0 18px; color: #f2e7d3; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EMBERFALL<span class="sub">T A C T I C S</span></h1>
+  <div id="banner">Round 1<small>Defeat Warlord Brakk and his raiders!</small></div>
+  <button id="btn-wait" type="button">Wait ⏎</button>
+  <button id="btn-restart" type="button">↻ Restart</button>
+</header>
+<main>
+  <div id="board-wrap">
+    <canvas id="board" width="900" height="675"></canvas>
+    <div id="overlay"><div class="box">
+      <h2 id="overlay-title">VICTORY!</h2>
+      <p id="overlay-text">The valley is safe again.</p>
+      <button id="btn-again" type="button">Play again</button>
+    </div></div>
+  </div>
+  <aside>
+    <section class="card"><h2>⏳ TURN ORDER — fastest acts first</h2><div id="turn-order"></div></section>
+    <section class="card" id="unit-card"></section>
+    <section class="card" id="forecast"></section>
+    <section class="card"><h2>📜 BATTLE LOG</h2><div id="log"></div></section>
+  </aside>
+</main>
+<footer>
+  <span><b>Click</b> a blue tile to move · <b>click</b> a red-ringed foe to strike</span>
+  <span><b>Hover</b> a foe for the damage forecast</span>
+  <span>🌲 Forest &amp; ⛰ hill: +defense · 🏰 fort heals · 🌊 river blocks</span>
+  <span>Keys: <b>arrows</b> cursor · <b>Enter</b> confirm · <b>Space</b> wait · <b>R</b> restart</span>
+</footer>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
